@@ -66,6 +66,7 @@ Version: VERSION
 Section: utils
 Priority: optional
 Architecture: amd64
+Depends: php-cli
 Maintainer: Pratschi <pratschigamer@gmail.com>
 Description: A Service and App for Servers that allows for their easy management.
 ```
