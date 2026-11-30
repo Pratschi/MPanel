@@ -46,7 +46,9 @@ sudo apt install mpanel
 
 The APT package installs the required PHP CLI dependency automatically.
 
-**Get more information about:**
+<br>
+
+## More Information
 * **Usage:** `docs/Usage.md`
 * **Compilation:** `docs/Compilation.md`
 * **Github Workflows:** `docs/Workflows.md`
