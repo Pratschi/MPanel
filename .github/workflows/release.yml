@@ -5,9 +5,7 @@ on:
     tags: ["v*"]
 
 permissions:
-  contents: write
-  pages: write
-  id-token: write
+  contents: read
 
 env:
   BUILD_TYPE: Release
@@ -155,6 +153,8 @@ jobs:
     name: Publish Release
     runs-on: ubuntu-24.04
     needs: [build-linux, build-linux-deb, build-windows]
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout repository
@@ -194,16 +194,41 @@ jobs:
     name: Update APT repository
     runs-on: ubuntu-24.04
     needs: [build-linux, build-linux-deb]
+    permissions:
+      contents: read
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
 
-      - name: Download Linux Binary
+      - name: Download Debian Package
         uses: actions/download-artifact@v4
         with:
           name: mpanel-${{ needs.build-linux.outputs.version }}-linux_debian-amd64
           path: dist
+
+      - name: Checkout website repository
+        env:
+          WEBSITE_TOKEN: ${{ secrets.MPANEL_WEBSITE_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$WEBSITE_TOKEN" || {
+            echo "MPANEL_WEBSITE_TOKEN must be configured as a repository secret." >&2
+            exit 1
+          }
+
+          repository_url="https://github.com/Pratschi/mpanel.github.io.git"
+          auth_header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$WEBSITE_TOKEN" | base64 -w0)"
+          remote_main="$(git -c "http.https://github.com/.extraheader=$auth_header" \
+            ls-remote --heads "$repository_url" refs/heads/main)"
+
+          if [[ -n "$remote_main" ]]; then
+            git -c "http.https://github.com/.extraheader=$auth_header" \
+              clone --branch main --single-branch "$repository_url" website
+          else
+            git init --initial-branch=main website
+            git -C website remote add origin "$repository_url"
+          fi
 
       - name: Install Dependencies
         run: |
@@ -224,14 +249,20 @@ jobs:
       - name: Update APT repository
         env:
           APT_SIGNING_FINGERPRINT: 723CF12DB3FE1615E98B26E45C96E6146804991D
+          WEBSITE_TOKEN: ${{ secrets.MPANEL_WEBSITE_TOKEN }}
         run: |
           set -euo pipefail
 
           version="${GITHUB_REF_NAME#v}"
-          apt_dir="$GITHUB_WORKSPACE/.github/pages/apt"
+          website_dir="$GITHUB_WORKSPACE/website"
+          apt_dir="$website_dir/apt"
           package_file="$GITHUB_WORKSPACE/dist/mpanel-${version}-linux_debian-amd64.deb"
 
           test -f "$package_file"
+
+          if [[ ! -d "$apt_dir" ]]; then
+            cp -a "$GITHUB_WORKSPACE/.github/pages/apt" "$apt_dir"
+          fi
           test -f "$apt_dir/conf/distributions"
 
           sed -i \
@@ -243,10 +274,15 @@ jobs:
 
           reprepro -b "$apt_dir" includedeb stable "$package_file"
 
-      - name: Upload GitHub Pages artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: .github/pages
+          git -C "$website_dir" config user.name "github-actions[bot]"
+          git -C "$website_dir" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$website_dir" add -- apt
+          if git -C "$website_dir" diff --cached --quiet; then
+            echo "APT repository is already up to date."
+            exit 0
+          fi
 
-      - name: Deploy GitHub Pages
-        uses: actions/deploy-pages@v4
+          git -C "$website_dir" commit -m "Update APT repository for $GITHUB_REF_NAME"
+          auth_header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$WEBSITE_TOKEN" | base64 -w0)"
+          git -c "http.https://github.com/.extraheader=$auth_header" \
+            -C "$website_dir" push origin main

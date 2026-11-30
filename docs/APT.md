@@ -84,12 +84,12 @@ reprepro -b apt includedeb stable mpanel-VERSION-linux_debian-amd64.deb
 ## 6. Adding the Repo
 On your client, add the signing key:
 ```bash
-curl -fsSL https://pratschi.github.io/MPanel/apt/mpanel-archive.asc | sudo gpg --dearmor -o /usr/share/keyrings/mpanel-archive.gpg
+curl -fsSL https://mpanel.github.io/apt/mpanel-archive.asc | sudo gpg --dearmor -o /usr/share/keyrings/mpanel-archive.gpg
 ```
 
 Then, edit `/etc/apt/sources.list.d/mpanel.list` with:
 ```
-deb [arch=amd64 signed-by=/usr/share/keyrings/mpanel-archive.gpg] https://pratschi.github.io/MPanel/apt stable main
+deb [arch=amd64 signed-by=/usr/share/keyrings/mpanel-archive.gpg] https://mpanel.github.io/apt stable main
 ```
 
 And finally, install with:
