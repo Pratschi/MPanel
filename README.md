@@ -30,12 +30,12 @@ curl.exe -fsSL https://raw.githubusercontent.com/Pratschi/MPanel/main/scripts/wi
 Add the MPanel Signing key:
 ```bash
 sudo install -d -m 0755 /usr/share/keyrings
-curl -fsSL https://mpanel.github.io/apt/mpanel-archive.asc | sudo gpg --dearmor --yes -o /usr/share/keyrings/mpanel-archive.gpg
+curl -fsSL https://pratschi.github.io/apt/mpanel-archive.asc | sudo gpg --dearmor --yes -o /usr/share/keyrings/mpanel-archive.gpg
 ```
 
 Add the Repository:
 ```bash
-echo "deb [arch=amd64 signed-by=/usr/share/keyrings/mpanel-archive.gpg] https://mpanel.github.io/apt stable main" | sudo tee /etc/apt/sources.list.d/mpanel.list >/dev/null
+echo "deb [arch=amd64 signed-by=/usr/share/keyrings/mpanel-archive.gpg] https://pratschi.github.io/apt stable main" | sudo tee /etc/apt/sources.list.d/mpanel.list >/dev/null
 ```
 
 Install MPanel:
