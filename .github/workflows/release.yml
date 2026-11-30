@@ -218,7 +218,7 @@ jobs:
             exit 1
           }
 
-          repository_url="https://github.com/Pratschi/mpanel.github.io.git"
+          repository_url="https://github.com/Pratschi/pratschi.github.io.git"
           auth_header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$WEBSITE_TOKEN" | base64 -w0)"
           remote_main="$(git -c "http.https://github.com/.extraheader=$auth_header" \
             ls-remote --heads "$repository_url" refs/heads/main)"
