@@ -3,12 +3,19 @@ name: Publish Release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag que se va a publicar, por ejemplo v1.2.3"
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 env:
   BUILD_TYPE: Release
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
   build-linux:
@@ -20,6 +27,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.tag || github.ref }}
 
       - name: Configure CMake
         run: bash scripts/linux-configure.sh
@@ -31,6 +40,7 @@ jobs:
         id: prepare
         run: |
           set -euo pipefail
+
           version_output="$(build/MPanel --version)"
           if [[ "$version_output" =~ ^MPanel\ v([0-9][A-Za-z0-9.+:~-]*)$ ]]; then
             version="${BASH_REMATCH[1]}"
@@ -38,11 +48,13 @@ jobs:
             echo "Could not determine a valid MPanel version from: $version_output" >&2
             exit 1
           fi
-          tag_version="${GITHUB_REF_NAME#v}"
+
+          tag_version="${RELEASE_TAG#v}"
           if [[ "$version" != "$tag_version" ]]; then
             echo "Binary version $version does not match tag version $tag_version" >&2
             exit 1
           fi
+
           mkdir -p dist
           cp build/MPanel "dist/mpanel-${version}-linux-x86_64"
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -69,7 +81,7 @@ jobs:
 
       - name: Build Debian Package
         env:
-          PACKAGE_VERSION: ${{ github.ref_name }}
+          PACKAGE_VERSION: ${{ env.RELEASE_TAG }}
         run: |
           set -euo pipefail
 
@@ -116,6 +128,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.tag || github.ref }}
 
       - name: Configure CMake
         shell: cmd
@@ -130,15 +144,19 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
+
           $versionOutput = & .\build\MPanel.exe --version
           if ($versionOutput -notmatch '^MPanel v([0-9][A-Za-z0-9.+:~-]*)$') {
             throw "Could not determine a valid MPanel version from: $versionOutput"
           }
+
           $version = $Matches[1]
-          $tagVersion = "${{ github.ref_name }}".TrimStart("v")
+          $tagVersion = $env:RELEASE_TAG.TrimStart("v")
+
           if ($version -ne $tagVersion) {
             throw "Binary version $version does not match tag version $tagVersion"
           }
+
           Copy-Item .\build\MPanel.exe "dist\mpanel-$version-windows-x86_64.exe"
           "version=$version" >> $env:GITHUB_OUTPUT
 
@@ -161,6 +179,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
         with:
+          ref: ${{ inputs.tag || github.ref }}
           fetch-depth: 0
 
       - name: Download release artifacts
@@ -172,8 +191,11 @@ jobs:
 
       - name: Prepare release notes
         run: |
-          current_tag="$GITHUB_REF_NAME"
-          previous_tag="$(git describe --tags --abbrev=0 "${GITHUB_SHA}^" 2>/dev/null || true)"
+          set -euo pipefail
+
+          current_tag="$RELEASE_TAG"
+          tag_commit="$(git rev-parse "${current_tag}^{commit}")"
+          previous_tag="$(git describe --tags --abbrev=0 "${tag_commit}^" 2>/dev/null || true)"
 
           if [ -n "$previous_tag" ]; then
             printf '[**See the full Commit History here**](https://github.com/Pratschi/MPanel/compare/%s...%s)\n' \
@@ -186,8 +208,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/* \
-            --title "MPanel $GITHUB_REF_NAME" \
+          gh release create "$RELEASE_TAG" dist/* \
+            --title "MPanel $RELEASE_TAG" \
             --notes-file release-notes.md \
             --draft
 
@@ -201,6 +223,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.tag || github.ref }}
 
       - name: Download Debian Package
         uses: actions/download-artifact@v4
@@ -254,7 +278,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          version="${GITHUB_REF_NAME#v}"
+          version="${RELEASE_TAG#v}"
           website_dir="$GITHUB_WORKSPACE/website"
           apt_dir="$website_dir/apt"
           package_file="$GITHUB_WORKSPACE/dist/mpanel-${version}-linux_debian-amd64.deb"
@@ -278,12 +302,13 @@ jobs:
           git -C "$website_dir" config user.name "github-actions[bot]"
           git -C "$website_dir" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git -C "$website_dir" add -- apt
+          
           if git -C "$website_dir" diff --cached --quiet; then
             echo "APT repository is already up to date."
             exit 0
           fi
 
-          git -C "$website_dir" commit -m "Update APT repository for $GITHUB_REF_NAME"
+          git -C "$website_dir" commit -m "Update APT repository for $RELEASE_TAG"
           auth_header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$WEBSITE_TOKEN" | base64 -w0)"
           git -c "http.https://github.com/.extraheader=$auth_header" \
             -C "$website_dir" push origin main
