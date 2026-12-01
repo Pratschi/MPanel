@@ -221,7 +221,7 @@ jobs:
       contents: read
 
     steps:
-      - name: Checkout repository
+      - name: Checkout MPanel repository
         uses: actions/checkout@v5
         with:
           ref: ${{ inputs.tag || github.ref }}
@@ -234,27 +234,12 @@ jobs:
           path: dist
 
       - name: Checkout website repository
-        env:
-          WEBSITE_TOKEN: ${{ secrets.MPANEL_WEBSITE_TOKEN }}
-        run: |
-          set -euo pipefail
-          test -n "$WEBSITE_TOKEN" || {
-            echo "MPANEL_WEBSITE_TOKEN must be configured as a repository secret." >&2
-            exit 1
-          }
-
-          repository_url="https://github.com/Pratschi/pratschi.github.io.git"
-          auth_header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$WEBSITE_TOKEN" | base64 -w0)"
-          remote_main="$(git -c "http.https://github.com/.extraheader=$auth_header" \
-            ls-remote --heads "$repository_url" refs/heads/main)"
-
-          if [[ -n "$remote_main" ]]; then
-            git -c "http.https://github.com/.extraheader=$auth_header" \
-              clone --branch main --single-branch "$repository_url" website
-          else
-            git init --initial-branch=main website
-            git -C website remote add origin "$repository_url"
-          fi
+        uses: actions/checkout@v5
+        with:
+          repository: Pratschi/pratschi.github.io
+          ref: main
+          path: website
+          token: ${{ secrets.MPANEL_WEBSITE_TOKEN }}
 
       - name: Install Dependencies
         run: |
@@ -275,7 +260,6 @@ jobs:
       - name: Update APT repository
         env:
           APT_SIGNING_FINGERPRINT: 723CF12DB3FE1615E98B26E45C96E6146804991D
-          WEBSITE_TOKEN: ${{ secrets.MPANEL_WEBSITE_TOKEN }}
         run: |
           set -euo pipefail
 
@@ -303,13 +287,11 @@ jobs:
           git -C "$website_dir" config user.name "github-actions[bot]"
           git -C "$website_dir" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git -C "$website_dir" add -- apt
-          
+
           if git -C "$website_dir" diff --cached --quiet; then
             echo "APT repository is already up to date."
             exit 0
           fi
 
           git -C "$website_dir" commit -m "Update APT repository for $RELEASE_TAG"
-          auth_header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$WEBSITE_TOKEN" | base64 -w0)"
-          git -c "http.https://github.com/.extraheader=$auth_header" \
-            -C "$website_dir" push origin main
+          git -C "$website_dir" push origin main
