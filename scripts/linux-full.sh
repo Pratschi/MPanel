@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 
+rm -rf build/
 echo "[INFO] Configuring..."
 ./scripts/linux-configure.sh
 echo "[INFO] Building..."

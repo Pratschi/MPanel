@@ -1,52 +1,47 @@
 <?php
-
-$PAGES = [
-    'index.php' => ['/', '/home'],
-    'about.php' => ['/about', '/info'],
-    'contact.php' => ['/contact']
+$FILES = require __DIR__ . '/files.php';
+$ROUTES = [
+    '/'          => ['path' => 'pages/index.php',   'type' => 'page', 'title' => 'Home'],
+    '/about'     => ['path' => 'pages/about.php',   'type' => 'page', 'title' => 'About'],
+    '/contact'   => ['path' => 'pages/contact.php', 'type' => 'page', 'title' => 'Contact'],
+    '/favicon.ico' => ['path' => 'assets/favicon.ico', 'type' => 'file'],
 ];
 
-$PAGES_NAMES = [
-    'index.php' => 'Home',
-    'about.php' => 'About',
-    'contact.php' => 'Contact'
-];
+$requestUri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+$route = $ROUTES[$requestUri] ?? null;
 
-if (!isset($_SERVER['REQUEST_URI'])) {
-    include 'pages/index.php';
-} else {
-    $requestUri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
-    $currPage = null; // Defaults to 404 page
+if ($route === null) {
+    http_response_code(404);
+    $pagePath = 'pages/404.php';
+    $pageTitle = 'Not Found';
+} elseif ($route['type'] === 'file') {
+    $filepath = __DIR__ . '/' . $route['path'];
 
-    foreach ($PAGES as $page => $routes) {
-        if (in_array($requestUri, $routes)) {
-            $currPage = $page;
-            break;
-        }
+    if (!is_file($filepath)) {
+        http_response_code(404);
+        exit('File not found');
     }
-}
 
+    $ext = pathinfo($filepath, PATHINFO_EXTENSION);
+    if (in_array(strtolower($ext), $FILES, true)) {header('Content-Type: ' . $FILES[$ext]);}
+    header('Content-Length: ' . filesize($filepath));
+    readfile($filepath);
+    exit;
+} else {
+    $pagePath = $route['path'];
+    $pageTitle = $route['title'];
+}
 ?>
 
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <title>MPanel <?php echo $PAGES_NAMES[$currPage] ?? '404 Not Found'; ?></title>
-    <style><?php include 'include/styles.css'; ?></style>
-    <?php include 'include/head.html'; ?>
+    <title>MPanel <?= htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8') ?></title>
+    <style><?php include __DIR__ . '/include/styles.css'; ?></style>
+    <?php include __DIR__ . '/include/head.html'; ?>
 </head>
 <body>
-
-<?php
-include 'include/navbar.html';
-
-if ($currPage !== null) {
-        include 'pages/' . $currPage;
-} else {
-    http_response_code(404);
-    include 'pages/404.php';
-}
-
-?>
+    <?php include __DIR__ . '/include/navbar.html'; ?>
+    <?php include __DIR__ . '/' . $pagePath; ?>
 </body>
 </html>
