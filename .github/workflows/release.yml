@@ -204,7 +204,7 @@ jobs:
           fetch-depth: 0
 
       - name: Download release artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v5
         with:
           path: dist
           pattern: mpanel-*
@@ -249,7 +249,7 @@ jobs:
           persist-credentials: false
 
       - name: Download Debian Package
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v5
         with:
           name: mpanel-${{ needs.build-linux.outputs.version }}-linux_debian-amd64
           path: dist
